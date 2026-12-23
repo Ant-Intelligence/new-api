@@ -13,6 +13,10 @@ func SetUpLogger(server *gin.Engine) {
 		if param.Keys != nil {
 			requestID = param.Keys[common.RequestIdKey].(string)
 		}
+		logPath := param.Path
+		if param.Request != nil && param.Request.URL != nil && common.IsVertexGeminiPath(param.Request.URL.Path) {
+			logPath = param.Request.URL.Path
+		}
 		return fmt.Sprintf("[GIN] %s | %s | %3d | %13v | %15s | %7s %s\n",
 			param.TimeStamp.Format("2006/01/02 - 15:04:05"),
 			requestID,
@@ -20,7 +24,7 @@ func SetUpLogger(server *gin.Engine) {
 			param.Latency,
 			param.ClientIP,
 			param.Method,
-			param.Path,
+			logPath,
 		)
 	}))
 }

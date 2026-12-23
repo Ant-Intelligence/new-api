@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/relay/channel"
 	"github.com/QuantumNous/new-api/relay/channel/openai"
@@ -126,7 +127,30 @@ func (a *Adaptor) Init(info *relaycommon.RelayInfo) {
 
 }
 
+func getVertexGeminiRequestURL(info *relaycommon.RelayInfo) (string, error) {
+	action := "generateContent"
+	if info.IsStream {
+		action = "streamGenerateContent"
+		info.DisablePing = true
+	}
+	resource, err := common.ParseVertexGeminiPath(info.VertexResourcePrefix + info.UpstreamModelName + ":" + action)
+	if err != nil {
+		return "", err
+	}
+	requestURL := strings.TrimRight(info.ChannelBaseUrl, "/") + resource.ResourcePrefix + resource.Model + ":" + resource.Action
+	if info.IsStream {
+		requestURL += "?alt=sse"
+	}
+	return requestURL, nil
+}
+
 func (a *Adaptor) GetRequestURL(info *relaycommon.RelayInfo) (string, error) {
+	if info.VertexResourcePrefix != "" {
+		return getVertexGeminiRequestURL(info)
+	}
+	if common.IsVertexGeminiPath(strings.SplitN(info.RequestURLPath, "?", 2)[0]) {
+		return "", errors.New("missing validated Vertex Gemini resource prefix")
+	}
 
 	if model_setting.GetGeminiSettings().ThinkingAdapterEnabled &&
 		!model_setting.ShouldPreserveThinkingSuffix(info.OriginModelName) {

@@ -131,6 +131,9 @@ func SetRelayRouter(router *gin.Engine) {
 		})
 
 		// gemini relay routes
+		httpRouter.POST("/projects/:project/locations/:location/publishers/google/models/*path", func(c *gin.Context) {
+			controller.Relay(c, types.RelayFormatGemini)
+		})
 		httpRouter.POST("/engines/:model/embeddings", func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatGemini)
 		})

@@ -176,7 +176,14 @@ func getModelRequest(c *gin.Context) (*ModelRequest, bool, error) {
 	var modelRequest ModelRequest
 	shouldSelectChannel := true
 	var err error
-	if strings.Contains(c.Request.URL.Path, "/mj/") {
+	if common.IsVertexGeminiPath(c.Request.URL.Path) {
+		path, parseErr := common.ParseVertexGeminiPath(c.Request.URL.EscapedPath())
+		if parseErr != nil {
+			return nil, false, parseErr
+		}
+		modelRequest.Model = path.Model
+		c.Set("relay_mode", relayconstant.RelayModeGemini)
+	} else if strings.Contains(c.Request.URL.Path, "/mj/") {
 		relayMode := relayconstant.Path2RelayModeMidjourney(c.Request.URL.Path)
 		if relayMode == relayconstant.RelayModeMidjourneyTaskFetch ||
 			relayMode == relayconstant.RelayModeMidjourneyTaskFetchByCondition ||
@@ -399,6 +406,13 @@ func SetupContextForSelectedChannel(c *gin.Context, channel *model.Channel, mode
 // 输入格式: /v1beta/models/gemini-2.0-flash:generateContent
 // 输出: gemini-2.0-flash
 func extractModelNameFromGeminiPath(path string) string {
+	if common.IsVertexGeminiPath(path) {
+		resource, err := common.ParseVertexGeminiPath(path)
+		if err != nil {
+			return ""
+		}
+		return resource.Model
+	}
 	// 查找 "/models/" 的位置
 	modelsPrefix := "/models/"
 	modelsIndex := strings.Index(path, modelsPrefix)

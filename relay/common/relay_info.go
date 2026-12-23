@@ -98,6 +98,7 @@ type RelayInfo struct {
 	RelayMode              int
 	OriginModelName        string
 	RequestURLPath         string
+	VertexResourcePrefix   string // Validated pool resource path, not Google IAM scope.
 	ShouldIncludeUsage     bool
 	DisablePing            bool // 是否禁止向下游发送自定义 Ping
 	ClientWs               *websocket.Conn
@@ -359,6 +360,19 @@ func GenRelayInfoGemini(c *gin.Context, request dto.Request) *RelayInfo {
 	info := genBaseRelayInfo(c, request)
 	info.RelayFormat = types.RelayFormatGemini
 	info.ShouldIncludeUsage = false
+	if common.IsVertexGeminiPath(c.Request.URL.Path) {
+		if resource, err := common.ParseVertexGeminiPath(c.Request.URL.EscapedPath()); err == nil {
+			info.VertexResourcePrefix = resource.ResourcePrefix
+			info.RelayMode = relayconstant.RelayModeGemini
+			info.IsStream = resource.Action == "streamGenerateContent"
+			info.DisablePing = info.IsStream
+			// Keep the canonical resource in relay metadata without client query credentials.
+			info.RequestURLPath = resource.ResourcePrefix + resource.Model + ":" + resource.Action
+			if info.IsStream {
+				info.RequestURLPath += "?alt=sse"
+			}
+		}
+	}
 
 	return info
 }
